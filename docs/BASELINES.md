@@ -143,3 +143,13 @@ year scalers), missing targets left out of the loss. 2.83 M parameters. Arms: th
 32) and their model with our recipe (Huber, AdamW). Note for the paper: in the official code the wind graph compares
 the station bearing in RADIANS with the wind direction in DEGREES (`construct_graph`), and the diffusion coefficients
 get no gradient (`K[c].item()`); kept as is (we run their code, not a corrected version).
+
+### Results, phase 3 (27 Nov 2026): official TransNet code vs v5 (seikhsam/aqi-exp-transnet; CPU linear solve fix)
+| arm | skill seen / unseen | PM2.5 +1 h RMSE | RMSE vs v5 seen / unseen [95 % CI] | epochs |
+|---|---|---|---|---|
+| official code, their recipe (-IOA, Adamax 0.01) | -3.22 / -2.24 | 27.0 / 27.8 | +34.6 [32.3, 37.1] / +34.7 [31.9, 37.6] | 12 |
+| official code, our recipe (Huber, AdamW) | 11.70 / 13.19 | 21.0 / 21.4 | +15.2 [14.2, 16.1] / +14.4 [13.3, 15.5] | 33 |
+| our TransNet-style re-implementation (phase 2) | 22.60 / 23.39 | 19.3 / 19.6 | +0.9 / +1.0 | 38 |
+Forecasts are sane (correlation with truth 0.29-0.45 their recipe, 0.38-0.57 ours, vs 0.51-0.69 TransNet-style); -IOA
+makes them over-dispersed. Likely causes (not tested): output LayerNorm over the forecast hours, +72 h design, 2.83 M
+parameters. Full table of all 19 models: share repo `results/tables/`.

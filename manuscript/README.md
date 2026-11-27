@@ -57,3 +57,8 @@ What to say (and how to say it honestly):
   released preprocessing is non-causal (whole-series VMD, scalers / PCA on all years, gap filling with future values);
   we did not copy that. Two quirks of the official code kept as is (we evaluate their code): radians vs degrees in the
   wind graph, no gradient for the diffusion coefficients. Details in `docs/BASELINES.md`.
+- Phase 3 result: the official TransNet code scores skill -3.2 / -2.2 (their recipe) and 11.7 / 13.2 (our recipe) vs
+  v5 23.3 / 24.1; our TransNet-style re-implementation 22.6 / 23.4. Report both, say inputs are causal box-sensor data
+  and the horizon is +1-3 h (it was designed for +72 h on reference inputs); do not claim it is "bad" in general.
+  Final table of all 19 models + figures: share repo (github.com/samiul1221/cloud-edge-aqi-forecasting, private),
+  `results/tables/comparison_{seen,unseen}.csv`, `results/figures/`.

@@ -87,7 +87,9 @@ class FastTransNet(TransNet):
         eye = torch.eye(N, device=u_state.device)
         lap = eye - d[:, :, None] * adj * d[:, None, :]
         M = eye + h * K[:C, None, None][None] * lap[:, None] + 1e-6 * eye                   # [B, C, N, N]
-        return torch.linalg.solve(M, u_state.unsqueeze(-1)).squeeze(-1)
+        # ponytail: solved on the CPU (Kaggle's torch has no GPU kernel for batched solve on its P100); tiny 27x27
+        # systems, gradients flow across devices; move back to the GPU if a newer torch / GPU supports it
+        return torch.linalg.solve(M.cpu(), u_state.unsqueeze(-1).cpu()).squeeze(-1).to(u_state.device)
 
 
 def make_transnet(idx):                         # official constructor values (train_distributed.py), output -> 12
