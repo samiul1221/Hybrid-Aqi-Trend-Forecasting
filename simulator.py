@@ -49,6 +49,9 @@ PM_SENSOR = "PMS7003"
 
 # gases measured by CPCB that drive our gas sensors (ppm for CO, ppb for the rest)
 GASES = ("co_ppm", "no2_ppb", "o3_ppb", "nh3_ppb", "benzene_ppb", "toluene_ppb")
+TRAIN_LAST_YEAR = 2023      # typical gas values are learned from the training years only (val 2024, test 2025-26)
+HUMIDITY_ERROR = 1.0        # 1 = normal. 0 = the ESP32's humidity correction is PERFECT (divides by the true growth),
+                            # used only by experiment E17 to test how much of node memory comes from this sensor error
 
 
 # a random-number generator that gives the same numbers every run for the same (station, unit)
@@ -72,13 +75,15 @@ def kappa_series(n, rng):
     return np.clip(0.30 + 0.10 * z, 0.05, 0.77)
 
 
-# gas sensors need a gas value every hour: fill short gaps, then use the usual value for that month and hour
+# gas sensors need a gas value every hour: hold the last value for short gaps (past only, no future leakage),
+# then use the usual value for that month and hour, learned from the TRAINING years only (2018-2023)
 def fill_gas(gas, ts, network_typical):
-    month = ts.dt.tz_convert("Asia/Kolkata").dt.month
-    hour = ts.dt.tz_convert("Asia/Kolkata").dt.hour
+    local = ts.dt.tz_convert("Asia/Kolkata")
+    month, hour = local.dt.month, local.dt.hour
     key = pd.MultiIndex.from_arrays([month, hour])
-    filled = gas.interpolate(limit=3, limit_area="inside")
-    station_typical = gas.groupby([month, hour]).median()
+    filled = gas.ffill(limit=3)
+    train = local.dt.year <= TRAIN_LAST_YEAR
+    station_typical = gas[train].groupby([month[train], hour[train]]).median()
     filled = filled.fillna(pd.Series(station_typical.reindex(key).to_numpy(), index=gas.index))
     filled = filled.fillna(pd.Series(network_typical.reindex(key).to_numpy(), index=gas.index))
     return filled.to_numpy()
@@ -394,6 +399,8 @@ def read_sensors(truth, p, rng):
     r = pd.DataFrame({"ts": truth.ts})
     rh_inside = np.clip(rh_from_dewpoint(g["td"], g["t"] + p["pm"]["dt_inside"]), 0, 100)
     r["pm1"], r["pm25"], r["pm10"] = pm_sensor(g["pm25"], g["pm10"], rh_inside, g["kappa"], p["pm"], rng)
+    aw = np.clip(rh_inside / 100, 0, 0.97)                       # the TRUE humidity growth (no random draw: E17 only)
+    r["_growth_true"] = 1 + (g["kappa"] / 1.65) / (1 / np.maximum(aw, 1e-9) - 1)
     u_fan, v_fan = wind_fans(g["wind_u"], g["wind_v"], p["wind"], rng)
     r["t"], r["rh"] = hdc1080(g["t"], g["td"], g["swrad"], p["wind"]["shelter"] * g["ws"], p["hdc1080"], rng)
     r["p"] = bmp280(g["p"], p["bmp280"], rng)
@@ -422,6 +429,12 @@ def process_on_device(r, missing, outage, truth):
         r[c] = np.where(one_hour_hole, value.ffill(limit=1), value)
     r["pm25_corr"] = humidity_correct(r.pm25, r.rh)
     r["pm10_corr"] = humidity_correct(r.pm10, r.rh)
+    growth_true = r.pop("_growth_true")
+    if HUMIDITY_ERROR != 1.0:                                     # E17: shrink the humidity error (0 = perfect correction)
+        aw = np.clip(r.rh / 100, 0, 0.95)
+        growth_device = 1 + (0.4 / 1.65) / (1 / np.maximum(aw, 1e-9) - 1)
+        fix = (growth_device / growth_true) ** (1 - HUMIDITY_ERROR)
+        r["pm25_corr"], r["pm10_corr"] = r.pm25_corr * fix, r.pm10_corr * fix
     r["coarse_ratio"] = (r.pm10 - r.pm25) / np.maximum(r.pm1, 1)
     r["dust"] = (r.coarse_ratio > 0.5) & (r.rh < 60) & r.pm_measured
     # MQ temperature / humidity compensation with the datasheets' TYPICAL slopes (each real unit differs a bit,
@@ -453,7 +466,8 @@ def simulate(X, station, unit, network_typical=None):
     If not given, the station's own typical values are used."""
     if network_typical is None:
         local = X.ts.dt.tz_convert("Asia/Kolkata")
-        network_typical = {g: X[g].groupby([local.dt.month, local.dt.hour]).median() for g in GASES}
+        train = local.dt.year <= TRAIN_LAST_YEAR
+        network_typical = {g: X[g][train].groupby([local.dt.month[train], local.dt.hour[train]]).median() for g in GASES}
     truth = station_truth(X, network_typical, station)
     Y, _ = simulate_unit(truth, station, unit)
     return Y

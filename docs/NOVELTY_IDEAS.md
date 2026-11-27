@@ -59,6 +59,14 @@ A failed idea is reported as a negative result, not hidden.
 | 16 | Severe-event and interval metrics | reporting | no training | recommended |
 | 17 | Longer window, side task | accuracy | not written | after E8 |
 | 18 | On-device measurements | evidence | hardware | needed for the paper |
+| 19 | Upwind stations outside NCR (stubble-burning smoke) | accuracy in Oct-Nov episodes | not written | idea (23 Nov) |
+| 20 | Personal cloud forecast per box | architecture | **tested: PASSES** (−3.74 / −2.00 % vs v4; box adds −0.7 % on top) | to-do 24 Nov (biggest potential) |
+| 21 | Learned 8-byte message | architecture | **tested: fails, near miss** (extra 6 learned bytes −0.26 / −0.35 %) | to-do 24 Nov (most novel) |
+| 22 | Richer node memory | architecture | **tested: fails** (≈ placebo) | to-do 24 Nov (builds on the best box component) |
+| 23 | On-device adaptation | architecture | **tested properly: fails** (−0.27 %, mostly generic; dropped) | to-do 24 Nov (novel for ESP32) |
+| 24 | Tiny on-device ensemble | architecture | **measured: gain** (+0.6 skill v4, +1.0 fallback) | to-do 24 Nov (cheapest sure gain) |
+| 25 | Stronger cloud GNN | architecture | **tested: fails** (longer schedule worse) | to-do 24 Nov (cloud quality) |
+| 26 | Longer box window + side task | architecture | **tested: fails** (48 h and helper task) | to-do 24 Nov (cheap) |
 | - | More training data (a check, not a novelty) | diagnosis | E10 `exp_moredata.py` | **done**: 1 M windows −1.06 %, width 64 = 0 |
 
 Full results of E7-E10 and the next runs (E11-E15): `docs/EXPERIMENTS.md`.
@@ -294,6 +302,17 @@ before claiming that a paper lacks something.
 - **Do:** latency, flash, RAM and energy of the box model with the broadcast inputs on the WROOM-32.
 - **Why:** reviewers of edge papers expect it.
 
+
+### Idea 19. Upwind stations outside NCR (where wind direction could finally matter)
+- **Why:** E1 / E2: wind DIRECTION adds nothing inside Delhi at 1-3 h (one well-mixed basin; 1-3 m/s winds move air
+  only 4-11 km per hour; all 27 stations rise and fall together). But in Oct-Nov, north-west winds bring
+  stubble-burning smoke from Punjab and Haryana, which none of our NCR stations can see coming.
+- **Do:** add a few CPCB stations upwind (e.g. Panipat, Karnal, Kurukshetra, Ludhiana) as extra graph nodes in the
+  cloud (no boxes there), with the wind-direction prior; test in the Oct-Nov episodes and at +6..+24 h too
+  (combines with idea 15, the wind crossover horizon). Placebo: wind rotated 180° (as in E1).
+- **Kill:** weaker than −0.3 % in Oct-Nov at +3 h, or the 180° placebo does as well.
+- **Cost:** CPCB download for 4-6 more stations + 1 GPU run.
+
 ### How the papers position the work
 - **Closest:** Na et al. and REDNet both train a small edge model to copy a big model, and the small model then runs alone. In the
   pages read, neither sends cloud context to the device at inference. That is the split design's gap.
@@ -332,3 +351,34 @@ before claiming that a paper lacks something.
 
 **Citations:** every paper named outside `docs/papers/` is from memory and must be verified at the publisher or
 arXiv page before use.
+
+## Architecture to-do (24 Nov): ideas 20-26
+
+### Idea 20. Personal cloud forecast per box
+- **Do:** the cloud sends each box ITS OWN GNN forecast (6 B per box) instead of the city average; the box corrects it with its fresh window + memory.
+- **Why:** biggest potential. Test on 200 k windows, 3 seeds, placebo where possible, rule fixed before the run.
+
+### Idea 21. Learned 8-byte message
+- **Do:** cloud encoder + box decoder trained together through an 8-byte quantized bottleneck (task-oriented communication).
+- **Why:** most novel. Test on 200 k windows, 3 seeds, placebo where possible, rule fixed before the run.
+
+### Idea 22. Richer node memory
+- **Do:** offset tables by weekday/weekend, wind sector (local source direction) and season, not only clock hour.
+- **Why:** builds on the best box component. Test on 200 k windows, 3 seeds, placebo where possible, rule fixed before the run.
+
+### Idea 23. On-device adaptation
+- **Do:** the box updates a small part of its model online from its own sensor's realised change (self-supervised; site + drift adaptation).
+- **Why:** novel for ESP32. Test on 200 k windows, 3 seeds, placebo where possible, rule fixed before the run.
+
+### Idea 24. Tiny on-device ensemble
+- **Do:** average 3 seeds (seed-mean already 20.4 vs 19.8 single) or distil them into one.
+- **Why:** cheapest sure gain. Test on 200 k windows, 3 seeds, placebo where possible, rule fixed before the run.
+
+### Idea 25. Stronger cloud GNN
+- **Do:** 48-72 h input window, learned graph, longer training schedule; gains pass through to every box.
+- **Why:** cloud quality. Test on 200 k windows, 3 seeds, placebo where possible, rule fixed before the run.
+
+### Idea 26. Longer box window + side task
+- **Do:** 48-72 h input; also predict own next-hour RH / T (= idea 17).
+- **Why:** cheap. Test on 200 k windows, 3 seeds, placebo where possible, rule fixed before the run.
+

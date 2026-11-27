@@ -3,7 +3,7 @@
 B.Tech research prototype. A tiny **box model** runs on an ESP32 node and forecasts PM2.5 / PM10 (→ CPCB AQI trend)
 for the next 1-3 hours. The **cloud** sees all nodes and sends every node a few bytes each hour: the forecast for the
 shared city-wide change. The box model adds only its own local difference, helped by a small memory of its own daily
-habits. Without internet it falls back to a box-alone model. Current design: `docs/ARCH_V3.md`.
+habits. Without internet it falls back to a box-alone model. Current design: `docs/ARCH_V5.md` (v3, v4 kept for history).
 
 **Research question:** how much better can a tiny on-device forecaster get when the nodes share a few bytes per
 hour through the cloud and each node remembers its own habits, and how should it behave when the link fails?

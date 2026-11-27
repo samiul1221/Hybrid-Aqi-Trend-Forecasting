@@ -7,9 +7,9 @@ Guidance for Claude Code in this repository.
 - At the end of every response, explain what you did, why, and how, in simple, concise language.
 
 ## What this is
-A **student-style research prototype** (B.Tech): a cloud graph model (TI-STGNN, PyTorch) and a regional forecaster
-send network information to a tiny box model on the ESP32-S3 (GDC-CNN, Keras → TFLite FP32) that forecasts PM2.5/PM10 1-3 h ahead
-(current design: `docs/ARCH_V3.md`; older files and notebooks call the cloud graph model "teacher" and the box model "student").
+A **student-style research prototype** (B.Tech): a cloud graph model (TI-STGNN, PyTorch) sends each box its own
+forecast (v5; v4 sent a city-wide one) to a tiny box model on the ESP32-S3 (GDC-CNN, Keras → TFLite FP32) that forecasts PM2.5/PM10 1-3 h ahead
+(current design: `docs/ARCH_V5.md`, v3/v4 kept for history; older files and notebooks call the cloud graph model "teacher" and the box model "student").
 Start with `README.md`, then `docs/DESIGN.md` (all decisions in plain words).
 
 ## Code style (owner's request — most important)
